@@ -1,154 +1,175 @@
-# mathlib4
+# mathlib4g
 
-![GitHub CI](https://github.com/leanprover-community/mathlib4/actions/workflows/build.yml/badge.svg?branch=master)
-[![Bors enabled](https://raw.githubusercontent.com/bors-ng/bors-ng.github.io/refs/heads/master/images/badge_small.svg)](https://bors.mathlib.org/repositories/16)
-[![project chat](https://img.shields.io/badge/zulip-join_chat-brightgreen.svg)](https://leanprover.zulipchat.com)
+Why did I fork mathlib4? I've tried to get gammoids into mathlib4, but I'm not able to comply with the rather non-human naming conventions in mathlib without the help of AI. Not only had I to endure Claude Opus butchering all names in my files from nice, sensible and human names into generic conventional names that comply with mathlib's standards - but then my PR got flagged for LLM use and was rejected. Therefore I'm going to be the maintainer and curator of the gammoids version of mathlib4, and I would like it to be **the version of mathlib where the community is more lenient with the usage of LLMs**. I think there should be a place where people can contribute even though they need to rely on modern technology in order to do so, and I hope this may be the place where that happens. So in the future the *g* in mathlib4*g* may be considered to not only stand for *gammoids*, but also for a more *generous* community approach. **Feel free to open a PR to this repo if you think your rejected PR from mathlib deserves a second, more lenient chance!**
 
-[Mathlib](https://leanprover-community.github.io) is a user maintained library for the [Lean theorem prover](https://lean-lang.org/).
-It contains both programming infrastructure and mathematics,
-as well as tactics that use the former and allow to develop the latter.
+So far, `mathlib4g` is a fork of [mathlib4](https://github.com/leanprover-community/mathlib4) that adds
+transversal matroids, routings and linkings in digraphs, and gammoids:
 
-## Installation
+| File | Contents |
+|---|---|
+| `Mathlib/Combinatorics/Matroid/Transversal.lean` | Partial transversals and transversal matroids |
+| `Mathlib/Combinatorics/Digraph/Routing.lean` | Routings, linkings and the Linkage Lemma of Ingleton and Piff |
+| `Mathlib/Combinatorics/Matroid/Gammoid.lean` | Strict gammoids and gammoids |
 
-You can find detailed instructions to install Lean, mathlib, and supporting tools on [our website](https://leanprover-community.github.io/get_started.html).
-Alternatively, click on the button below to open a GitHub Codespace containing the project.
+Everything else is unchanged mathlib. The fork's default branch is `main`; it follows mathlib's
+`master`. The package is still called `mathlib`, and all module names stay the same.
 
-[![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/leanprover-community/mathlib4)
+This file only describes the fork. For mathlib itself, see [MATHLIB-README.md](MATHLIB-README.md).
 
-## Using `mathlib4` as a dependency
+## Remotes
 
-Please refer to
-[https://github.com/leanprover-community/mathlib4/wiki/Using-mathlib4-as-a-dependency](https://github.com/leanprover-community/mathlib4/wiki/Using-mathlib4-as-a-dependency)
+| Remote | Repository | Used for |
+|---|---|---|
+| `origin` | `alb-i/mathlib4g` | Pushing the fork |
+| `upstream` | `leanprover-community/mathlib4` | Pulling new mathlib changes |
 
-## Experimenting
+To set up a new clone:
 
-Got everything installed? Why not start with the [tutorial project](https://leanprover-community.github.io/install/project.html)?
-
-For more pointers, see [Learning Lean](https://leanprover-community.github.io/learn.html).
-
-## Documentation
-
-Besides the installation guides above and [Lean's general
-documentation](https://docs.lean-lang.org/lean4/doc/), the documentation
-of mathlib consists of:
-
-- [The mathlib4 docs](https://leanprover-community.github.io/mathlib4_docs/index.html): documentation [generated
-  automatically](https://github.com/leanprover/doc-gen4) from the source `.lean` files.
-- A description of [currently covered theories](https://leanprover-community.github.io/theories.html),
-  as well as an [overview](https://leanprover-community.github.io/mathlib-overview.html) for mathematicians.
-- Some [extra Lean documentation](https://leanprover-community.github.io/learn.html) not specific to mathlib (see "Miscellaneous topics")
-- Documentation for people who would like to [contribute to mathlib](https://leanprover-community.github.io/contribute/index.html)
-
-Much of the discussion surrounding mathlib occurs in a [Zulip chat
-room](https://leanprover.zulipchat.com/), and you are welcome to join, or read
-along without signing up.  Questions from users at all levels of expertise are
-welcome!  We also provide an [archive of the public
-discussions](https://leanprover-community.github.io/archive/), which is useful
-for quick reference.
-
-## Contributing
-
-The complete documentation for contributing to ``mathlib`` is located
-[on the community guide contribute to mathlib](https://leanprover-community.github.io/contribute/index.html)
-
-You may want to subscribe to the `mathlib4` channel on [Zulip](https://leanprover.zulipchat.com/) to introduce yourself and your plan to the community.
-Often you can find community members willing to help you get started and advise you on the fit and
-feasibility of your project.
-
-* To obtain precompiled `olean` files, run `lake exe cache get`. (Skipping this step means the next step will be very slow.)
-* To build `mathlib4` run `lake build`.
-* To build and run all tests, run `lake test`.
-* You can use `lake build Mathlib.Import.Path` to build a particular file, e.g. `lake build Mathlib.Algebra.Group.Defs`.
-* If you added a new file, run the following command to update `Mathlib.lean`
-
-  ```shell
-  lake exe mk_all
-  ```
-
-### Guidelines
-
-Mathlib has the following guidelines and conventions that must be followed
-
- - The [style guide](https://leanprover-community.github.io/contribute/style.html)
- - A guide on the [naming convention](https://leanprover-community.github.io/contribute/naming.html)
- - The [documentation style](https://leanprover-community.github.io/contribute/doc.html)
-
-### Downloading cached build files
-
-You can run `lake exe cache get` to download cached build files that are computed by `mathlib4`'s automated workflow.
-
-If something goes mysteriously wrong,
-you can try one of `lake clean` or `rm -rf .lake` before trying `lake exe cache get` again.
-In some circumstances you might try `lake exe cache get!`
-which re-downloads cached build files even if they are available locally.
-
-Call `lake exe cache` to see its help menu.
-
-### Building HTML documentation
-
-The [mathlib4_docs repository](https://github.com/leanprover-community/mathlib4_docs)
-is responsible for generating and publishing the
-[mathlib4 docs](https://leanprover-community.github.io/mathlib4_docs/index.html).
-
-That repo can be used to build the docs locally:
-```shell
-git clone https://github.com/leanprover-community/mathlib4_docs.git
-cd mathlib4_docs
-cp ../mathlib4/lean-toolchain .
-lake exe cache get
-lake build Mathlib:docs
+```bash
+git clone https://github.com/alb-i/mathlib4g.git
+cd mathlib4g
+git remote add upstream https://github.com/leanprover-community/mathlib4.git
 ```
-The last step may take a while (>20 minutes).
-The HTML files can then be found in `.lake/build/doc`.
 
-### Dependencies
+GitHub Actions are turned off for this repository, since mathlib's CI workflows need mathlib's
+own infrastructure.
 
-If you are a mathlib contributor and want to update dependencies, use `lake update`,
-or `lake update batteries aesop` (or similar) to update a subset of the dependencies.
-This will update the `lake-manifest.json` file correctly.
-You will need to make a PR after committing the changes to this file.
+## Pulling changes from mathlib4
 
-Please do not run `lake update -Kdoc=on` as previously advised, as the documentation related
-dependencies should only be included when CI is building documentation.
+On `main`, with no uncommitted changes:
 
-## Maintainers:
+```bash
+git fetch upstream
+git merge upstream/master
+```
 
-For a list containing more detailed information, see https://leanprover-community.github.io/teams/maintainers.html
+If the merge reports conflicts:
 
-* Anne Baanen (@Vierkantor): algebra, number theory, tactics
-* Matthew Robert Ballard (@mattrobball): algebra, algebraic geometry, category theory
-* Riccardo Brasca (@riccardobrasca): algebra, number theory, algebraic geometry, category theory
-* Kevin Buzzard (@kbuzzard): algebra, number theory, algebraic geometry, category theory
-* Mario Carneiro (@digama0): lean formalization, tactics, type theory, proof engineering
-* Bryan Gin-ge Chen (@bryangingechen): documentation, infrastructure
-* Johan Commelin (@jcommelin): algebra, number theory, category theory, algebraic geometry
-* Anatole Dedecker (@ADedecker): topology, functional analysis, calculus
-* Rémy Degenne (@RemyDegenne): probability, measure theory, analysis
-* Floris van Doorn (@fpvandoorn): measure theory, model theory, tactics
-* Frédéric Dupuis (@dupuisf): linear algebra, functional analysis
-* Sébastien Gouëzel (@sgouezel): topology, calculus, geometry, analysis, measure theory
-* Markus Himmel (@TwoFX): category theory
-* Yury G. Kudryashov (@urkud): analysis, topology, measure theory
-* Robert Y. Lewis (@robertylewis): tactics, documentation
-* Jireh Loreaux (@j-loreaux): analysis, topology, operator algebras
-* Heather Macbeth (@hrmacbeth): geometry, analysis
-* Patrick Massot (@patrickmassot): documentation, topology, geometry
-* Bhavik Mehta (@b-mehta): category theory, combinatorics
-* Kyle Miller (@kmill): combinatorics, tactics, metaprogramming
-* Kim Morrison (@kim-em): category theory, tactics
-* Oliver Nash (@ocfnash): algebra, geometry, topology
-* Filippo A. E. Nuccio (@faenuccio): algebra, functional analysis, homology, number theory
-* Joël Riou (@joelriou): category theory, homology, algebraic geometry
-* Michael Rothgang (@grunweg): differential geometry, analysis, topology, linters
-* Damiano Testa (@adomani): algebra, algebraic geometry, number theory, tactics, linters
-* Adam Topaz (@adamtopaz): algebra, category theory, algebraic geometry
-* Eric Wieser (@eric-wieser): algebra, infrastructure
+* **`Mathlib.lean`**: accept either version, then regenerate it with `lake exe mk_all`.
+* **`docs/references.bib`**: keep both sides' entries.
+* **The fork's own files**: fix them as for any other conflict.
 
-## Past maintainers:
+Then get the prebuilt mathlib files and build:
 
-* Jeremy Avigad (@avigad): analysis
-* Reid Barton (@rwbarton): category theory, topology
-* Gabriel Ebner (@gebner): tactics, infrastructure, core, formal languages
-* Johannes Hölzl (@johoelzl): measure theory, topology
-* Simon Hudon (@cipher1024): tactics
-* Chris Hughes (@ChrisHughes24): algebra
+```bash
+PATH="/usr/bin:$PATH" lake exe cache get
+lake build
+```
+
+`PATH="/usr/bin:$PATH"` makes the cache tool use macOS's own `curl`. The `curl` that Anaconda
+puts first on the `PATH` is too old, and with it almost all downloads fail. If the download fails,
+**don't** run `lake build`: it would then compile all of mathlib from source, which takes hours.
+
+`cache get` also works in this fork, because it reads mathlib's own cache first. Files are matched
+by their content and imports, so all of upstream mathlib downloads. Only the fork's own files and
+`Mathlib.lean` compile locally, in seconds. If many files are missing, mathlib's CI may not have
+built that `master` commit yet: wait a while and run `cache get` again.
+
+When the build succeeds, push:
+
+```bash
+git push
+```
+
+### When the build fails after a merge
+
+The fork's files are not tested by mathlib's CI, so mathlib changes can break them. Common causes:
+
+* **Renamed or deprecated lemmas**: deprecation warnings name the replacement.
+* **New linters**: the warning says what to change. CI-like strict checking is
+  `lake build --wfail Mathlib.Combinatorics.Matroid.Gammoid`.
+* **Changed conventions**: for example, mathlib switched docstrings to Verso in December 2026,
+  so citations are now written `{cite "key"}[text]` and emphasis is `_text_`.
+
+Check that the main results still have no `sorry` and use only the standard axioms
+`propext`, `Classical.choice` and `Quot.sound`:
+
+```lean
+import Mathlib.Combinatorics.Matroid.Gammoid
+
+#print axioms Matroid.gammoid_indep_iff
+#print axioms Digraph.linkable_iff_isTransversal
+#print axioms Matroid.IsBase.isTransversal
+```
+
+Run it with `lake env lean <file>`.
+
+### Adding the gammoid files
+
+Until they are merged, the fork's files live on the `gammoids` branch of the old clone in
+`~/git/mathlib4`. To bring them in:
+
+```bash
+git fetch ~/git/mathlib4 gammoids
+git merge FETCH_HEAD
+lake exe mk_all
+```
+
+Then build as above and push.
+
+## Using mathlib4g in a Lean project
+
+In the project's `lakefile.toml`, require the fork in place of mathlib:
+
+```toml
+[[require]]
+name = "mathlib"
+git = "https://github.com/alb-i/mathlib4g"
+rev = "main"
+```
+
+* `name` must stay `mathlib`: it has to match `package mathlib` in the fork's `lakefile.lean`.
+* Leave out `scope = "leanprover-community"`, which points to the official mathlib package.
+* `rev` can also be a commit hash or a tag, to pin a version.
+
+For a `lakefile.lean`:
+
+```lean
+require mathlib from git "https://github.com/alb-i/mathlib4g" @ "main"
+```
+
+Then fetch the fork and its cache:
+
+```bash
+PATH="/usr/bin:$PATH" lake update mathlib
+lake build
+```
+
+`lake-manifest.json` records the exact commit. Running `lake update mathlib` again moves the
+project to the newest commit of `main`, so commit `lake-manifest.json` to keep builds
+reproducible.
+
+Imports are the same as with mathlib:
+
+```lean
+import Mathlib.Combinatorics.Matroid.Gammoid
+
+open Matroid
+
+example {V : Type*} [Finite V] (D : Digraph V) (T E X : Set V) :
+    (D.gammoid T E).Indep X ↔ D.Routable X T ∧ X ⊆ E :=
+  gammoid_indep_iff
+```
+
+### Lean version (elan)
+
+elan installs and runs the Lean version named in the project's `lean-toolchain` file. That file
+must match the fork's `lean-toolchain`, which is the version upstream mathlib used at the last
+merge. `lake update` usually updates it. If it doesn't, copy it:
+
+```bash
+cp .lake/packages/mathlib/lean-toolchain lean-toolchain
+```
+
+If the versions differ, the update skips the cache download and says so. Run
+`PATH="/usr/bin:$PATH" lake exe cache get` yourself after fixing `lean-toolchain`.
+
+### Other packages that require mathlib
+
+If another dependency of the project also requires mathlib, the project's own requirement wins, so
+that package is built against this fork. This only works if the package supports the fork's
+mathlib version.
+
+## License
+
+Like mathlib, this fork is released under the Apache 2.0 license; see [LICENSE](LICENSE).
