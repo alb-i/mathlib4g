@@ -182,6 +182,7 @@ g/ci.sh build lint   # only the named checks
 | `bib` | `docs/references.bib` is normalized; needs `brew install bib-tool` |
 | `build` | Mathlib builds without warnings or other output |
 | `libs` | The same for `Archive`, `Counterexamples` and `Wanted` |
+| `axioms` | Nothing uses `sorry` or a nonstandard axiom, see [below](#keeping-the-fork-free-of-axioms) |
 | `test` | `lake test` |
 | `lint` | `lake lint` |
 | `db` | The declarations named in `docs/*.yaml` exist; needs Python's `yaml` module |
@@ -208,18 +209,27 @@ The fork's files are not tested by mathlib's CI, so mathlib changes can break th
 * **Changed conventions**: for example, mathlib switched docstrings to Verso in December 2026,
   so citations are now written `{cite "key"}[text]` and emphasis is `_text_`.
 
-Check that the main results still have no `sorry` and use only the standard axioms
-`propext`, `Classical.choice` and `Quot.sound`:
+### Keeping the fork free of axioms
 
-```lean
-import Mathlib.Combinatorics.Matroid.Gammoid
+Everything in the fork should use only the axioms that mathlib uses: `propext`, `Classical.choice`
+and `Quot.sound`. To check that:
 
-#print axioms Matroid.gammoid_indep_iff
-#print axioms Digraph.linkable_iff_isTransversal
-#print axioms Matroid.IsBase.isTransversal
+```bash
+g/ci.sh axioms
 ```
 
-Run it with `lake env lean <file>`.
+This builds `Mathlib`, `Archive`, `Counterexamples` and `Wanted`. Then
+[`g/check-axioms.lean`](g/check-axioms.lean) goes through the compiled files and follows what every
+declaration depends on, private ones included. So it also finds axioms that are only used
+indirectly, `sorry`, and `native_decide`, which makes Lean trust compiled code instead of a proof.
+
+`g/import-pr.sh` always runs this check before a PR's changes get to `main`. For a sync, use
+`g/sync-upstream.sh pr --ci`, which includes it.
+
+The check can't tell whether a definition means what its name says: for that, someone has to read it.
+On its own, it also doesn't notice code that tampers with Lean during the build, for example by
+turning off the proof checker. For code you don't trust, use `g/sandbox.sh --check g/ci.sh axioms`, as
+`g/import-pr.sh` does. `MathlibTest` isn't checked, since mathlib's own tests use `sorry` and axioms.
 
 ### Adding the gammoid files
 
@@ -233,6 +243,105 @@ lake exe mk_all
 ```
 
 Then build as above and push.
+
+## Bringing in a mathlib4 PR
+
+[`g/import-pr.sh`](g/import-pr.sh) puts the changes of a mathlib4 PR on top of `main`, for example of
+one that mathlib rejected. The result is a single commit that has the PR's author as its author and
+links to the PR. Like the sync script, it needs the `upstream` remote and `gh`.
+
+### 1. Start the import
+
+On `main`, with no uncommitted changes, give the PR's number or URL:
+
+```bash
+g/import-pr.sh start 12345
+```
+
+This lists what the PR changes, applies it on the new branch `import/mathlib4-pr-12345`, and commits
+it. `docs/references.bib` is merged entry by entry, and `Mathlib.lean` and the like are regenerated.
+
+Only the PR's own changes are applied, not the mathlib commits it is based on. **Don't merge a PR's
+branch by hand**: that would bring in those commits too, along with anything the PR has in `g/`.
+
+If other files have conflicts, which is common for older PRs, resolve them, `git add` them and run:
+
+```bash
+g/import-pr.sh continue
+```
+
+### 2. Read the changes before you build
+
+Building a Lean file can run any code in it, and so can opening it in an editor: macros and tactics
+are programs that can also read or delete your files. `start` runs nothing from the PR, and helps you
+to check first:
+
+* It ignores the PR's version of the fork's own files (`g/`, `README.md`). Changes to mathlib's
+  README go to `MATHLIB-README.md`.
+* It stops if the PR changes anything outside mathlib's sources and docs, such as scripts,
+  `lakefile.lean` or GitHub workflows. If you want those changes, use `start --any-file 12345`.
+* It stops if a file that the PR changes has code that can run during the build, such as `#eval`,
+  macros, tactics or `initialize`, or misleading characters, such as invisible ones or a Cyrillic `a`.
+  It lists the lines, also those that were in the file before. If they are fine, use
+  `start --any-code 12345`. Most PRs that only add mathematics have no such code.
+* It lists lines with `sorry`, `axiom` or `native_decide`, which step 4 doesn't accept.
+
+The search for code ([`g/find-code.py`](g/find-code.py)) only reads the text. It is meant to rather
+report too much than too little, but it can't prove that a file is harmless. So look at `git show`
+yourself, and don't open the files in an editor that runs Lean before you have.
+
+### 3. Build and fix
+
+Build in a sandbox:
+
+```bash
+g/sandbox.sh lake build
+```
+
+[`g/sandbox.sh`](g/sandbox.sh) runs any command on a throwaway copy of the checkout. The command can
+write only to that copy, and it can't use the network or read your other files. It needs macOS. The
+results are not kept, so the next build compiles the PR's files again.
+
+Older PRs often need fixes for the current mathlib, see
+[above](#when-the-build-fails-after-a-merge). Commit them to the branch, in as many commits as you
+like. Fixing proofs is easiest in an editor, but that runs the PR's code outside the sandbox, so read
+the PR first.
+
+### 4. Put it on `main`
+
+Either directly, and then `git push` yourself:
+
+```bash
+g/import-pr.sh merge
+```
+
+Or through a PR in the fork, which the script opens. Merge that one with "Rebase and merge", which
+keeps the commit as it is:
+
+```bash
+g/import-pr.sh pr
+```
+
+Both first build the library in the sandbox and
+[check that no axioms were added](#keeping-the-fork-free-of-axioms). Then Lean's kernel checks all new
+and affected proofs again, independently of the build, in case the PR's code changed Lean's own
+checks. If something fails, they stop, and `main` stays as it is.
+With `--ci` at the end, all of [mathlib's CI checks](#running-mathlibs-ci-checks) have to pass too.
+Then they collapse the branch into one commit.
+
+The commit message looks like this. To change it, use `git commit --amend` on the branch, but keep
+the link:
+
+```
+feat(Combinatorics): some theorem (mathlib4 PR 12345)
+
+Imported from https://github.com/leanprover-community/mathlib4/pull/12345
+(opened by someone, closed, as of commit 0123456789).
+```
+
+From then on, the PR's code is part of the fork, and normal builds run it without the sandbox.
+
+Once the commit is on GitHub, the original PR may show publicly that it was mentioned here.
 
 ## Using mathlib4g in a Lean project
 

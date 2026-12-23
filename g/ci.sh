@@ -14,6 +14,7 @@
 # Checks that need a built mathlib:
 #   build      Mathlib builds without warnings or other output
 #   libs       the same for Archive, Counterexamples and Wanted
+#   axioms     nothing uses sorry or an axiom that mathlib doesn't (not one of mathlib's checks)
 #   test       lake test (MathlibTest)
 #   lint       lake lint
 #   db         declarations named in docs/*.yaml exist (needs Python's yaml module)
@@ -29,13 +30,14 @@
 set -uo pipefail
 
 QUICK="files style imports bib"
-ALL="$QUICK build libs test lint db scripts"
+ALL="$QUICK build libs axioms test lint db scripts"
 SKIPPED=77 # exit code of a check that can't run on this computer
 
-usage() { sed -n '3,27s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '3,28s/^# \{0,1\}//p' "$0"; }
 
 # Get cached files. Fails if so many are missing that building would take very long.
 fetch() {
+  [ -z "${G_SANDBOX:-}" ] || return 0 # g/sandbox.sh did this already
   local out missing max=${CI_MAX_MISSING:-100}
   out=$(mktemp)
   # macOS's own curl: an older one earlier on the PATH makes most downloads fail.
@@ -53,6 +55,13 @@ fetch() {
 build_silently() {
   LEAN_ABORT_ON_PANIC=1 lake build --wfail "$@"
   lake build --no-build -q --iofail "$@"
+}
+
+# For g/sandbox.sh: get everything that the checks need.
+check_fetch() {
+  fetch
+  fetch Archive Counterexamples Wanted
+  fetch 'MathlibTest.+'
 }
 
 check_files() {
@@ -128,6 +137,15 @@ check_libs() {
   build_silently Archive Counterexamples Wanted
 }
 
+check_axioms() {
+  check_imports # A file that nothing imports would be missed below.
+  fetch
+  fetch Archive Counterexamples Wanted
+  # `sorry` is only a warning here, so that all uses are listed below.
+  lake build Mathlib Archive Counterexamples Wanted
+  lake env lean --run g/check-axioms.lean Mathlib Archive Counterexamples Wanted
+}
+
 check_test() {
   fetch
   fetch 'MathlibTest.+'
@@ -172,7 +190,7 @@ main() {
     quick) checks=$QUICK; shift; [ $# -eq 0 ] || { usage >&2; exit 2; } ;;
   esac
   for c in $checks; do
-    case " $ALL " in
+    case " $ALL fetch " in
       *" $c "*) ;;
       *) echo "error: unknown check '$c' (known: quick $ALL)" >&2; exit 2 ;;
     esac

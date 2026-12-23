@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Merge docs/references.bib entry by entry, while a git merge is in progress.
 
+With two commits as arguments, `g/merge-bib.py BASE THEIRS`, it does the same for changes between
+these commits that were applied with `git cherry-pick --no-commit`; g/import-pr.sh uses this.
+
 git merges the file line by line. Two new entries next to each other are then a conflict, and
 sometimes git reports no conflict but leaves duplicate or misplaced entries. This script compares
 whole entries by key instead. It keeps new entries from both sides, in the file's sort order, and
@@ -90,20 +93,25 @@ def field(entry, name):
 
 
 def main():
-    if len(sys.argv) > 1:
+    if len(sys.argv) == 3:
+        ancestor, other = sys.argv[1:]
+        options = [f"--merge-base={ancestor}"]
+    elif len(sys.argv) > 1:
         print(__doc__.strip())
         sys.exit(0 if sys.argv[1] in ("-h", "--help") else 2)
-
-    if git("rev-parse", "-q", "--verify", "MERGE_HEAD").returncode:
-        die("no merge in progress")
-    ancestor = git("merge-base", "HEAD", "MERGE_HEAD").stdout.split()[0]
-    texts = [show(rev) for rev in (ancestor, "HEAD", "MERGE_HEAD")]
+    else:
+        other, options = "MERGE_HEAD", []
+        if git("rev-parse", "-q", "--verify", other).returncode:
+            die("no merge in progress")
+        ancestor = git("merge-base", "HEAD", other).stdout.split()[0]
+    texts = [show(rev) for rev in (ancestor, "HEAD", other)]
     if texts[0] in texts[1:] or texts[1] == texts[2]:
         print(f"{BIB} was changed on one side only; nothing to do.")
         return
 
     # Redo git's own merge (without touching any files) to see whether the file was edited since.
-    tree = git("merge-tree", "--write-tree", "HEAD", "MERGE_HEAD").stdout.split("\n")[0]
+    result = git("merge-tree", "--write-tree", *options, "HEAD", other)
+    tree = result.stdout.split("\n")[0]
     path = ROOT / BIB
     if not path.exists() or unlabel(path.read_text(encoding="utf-8")) != unlabel(show(tree)):
         die(f"{BIB} was edited since git merged it; leaving it alone.\n"
@@ -139,9 +147,14 @@ def main():
             print(f"  {what}: {', '.join(keys)}")
 
     print(f"Merged {BIB} ({len(merged)} entries):")
-    report("only in ours", [k for k in ours if k not in theirs and k not in base])
+    gone = [k for k in base if (k in ours) != (k in theirs) and k not in conflicts]
+    if options:
+        # `ours` is usually much newer than BASE, so only the changes in `theirs` are of interest.
+        gone = [k for k in gone if k in ours]
+    else:
+        report("only in ours", [k for k in ours if k not in theirs and k not in base])
     report("new in theirs", [k for k in theirs if k not in ours and k not in base])
-    report("removed", [k for k in base if (k in ours) != (k in theirs) and k not in conflicts])
+    report("removed", gone)
 
     # The same work under two keys: either one side renamed the key, or both sides added it.
     renamed = []
