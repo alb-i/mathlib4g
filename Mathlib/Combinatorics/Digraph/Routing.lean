@@ -90,7 +90,7 @@ def linkageFamily (v : V) : Set V :=
 variable {D} {X X' Y Y' S T : Set V} {P : X → List V}
 
 theorem mem_linkageFamily_self (v : V) : v ∈ D.linkageFamily v :=
-  mem_insert v _
+  mem_insert_self v _
 
 /-- A routing from `X` restricts to a routing from any `X' ⊆ X`. -/
 theorem IsRouting.mono (h : D.IsRouting X Y P) (hX : X' ⊆ X) (hY : Y ⊆ Y') :
