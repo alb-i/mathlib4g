@@ -7,8 +7,9 @@
 #   g/sync-upstream.sh pr         collapse the branch into one merge commit, push it, open the PR
 #   g/sync-upstream.sh pr --ci    the same, but only if all checks of g/ci.sh pass
 #
-# `start` runs `continue` by itself if there are no conflicts, or only ones in
-# docs/references.bib that g/merge-bib.py resolves.
+# `start` runs `continue` by itself if there are no conflicts, or only ones in import lists such as
+# Mathlib.lean, or in docs/references.bib, that it can resolve.
+# Nothing from upstream is run, except by `pr --ci`, which runs the checks in g/sandbox.sh.
 # The procedure is described in the fork's README.md.
 
 set -euo pipefail
@@ -24,8 +25,10 @@ OWN_ANY_CASE=("${OWN[@]/#/:(top,icase)}")
 
 die() { echo "error: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
+# shellcheck source=g/import-lists.sh
+source "$(dirname "$0")/import-lists.sh"
 
-usage() { sed -n '3,12s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '3,13s/^# \{0,1\}//p' "$0"; }
 
 merging() { git rev-parse -q --verify MERGE_HEAD >/dev/null; }
 has_file() { git cat-file -e "HEAD:$1" 2>/dev/null; }
@@ -101,6 +104,9 @@ $ignored"
     die "the merge changed the fork's own paths (${OWN[*]}), so it was undone"
   fi
 
+  # `mk_all` would do this too, but it is upstream's code.
+  say "Regenerating Mathlib.lean and the like"
+  update_import_lists MERGE_HEAD
   say "Merging docs/references.bib entry by entry"
   local bib_ok=true
   g/merge-bib.py || bib_ok=false
@@ -133,6 +139,7 @@ $unmerged"
     [ -z "$markers" ] || die "conflict markers left in staged files:
 $markers"
     git diff --quiet || die "there are unstaged changes; 'git add' them first"
+    update_import_lists MERGE_HEAD # Files may have been added or deleted since 'start'.
     say "Committing the merge"
     git commit -q --no-edit
   fi
@@ -149,9 +156,8 @@ $markers"
 
   cat <<EOF
 
-Upstream is merged. Now build, and commit any fixes to this branch:
-  PATH="/usr/bin:\$PATH" lake exe cache get
-  lake build
+Upstream is merged. Now build in a sandbox, and commit any fixes to this branch:
+  g/sandbox.sh lake build
 Then open the PR, with or without running mathlib's CI checks first:
   $ME pr --ci
   $ME pr
@@ -177,14 +183,15 @@ cmd_pr() {
   ! git merge-base --is-ancestor "$up" "$base" ||
     die "this branch has no upstream commits that $MAIN lacks"
 
-  if ! git diff --quiet "$base" HEAD -- "${OWN_ANY_CASE[@]}" ":(exclude)MATHLIB-README.md"; then
-    say "Note: this branch changes the fork's own files:"
-    git diff --stat "$base" HEAD -- "${OWN_ANY_CASE[@]}" ":(exclude)MATHLIB-README.md"
-  fi
+  local own=(":(top,icase)g" ":(top,icase)FORK-README.md" ":(top,icase)README.md")
+  git diff --quiet "$base" HEAD -- "${own[@]}" ||
+    die "this branch changes the fork's own files, which may only change on $MAIN itself:
+$(git diff --stat "$base" HEAD -- "${own[@]}")
+To undo that: git restore --source=origin/$MAIN --staged --worktree -- g README.md && git commit"
 
   if [ "${1:-}" = --ci ]; then
-    say "Running mathlib's CI checks"
-    g/ci.sh || die "some checks failed, so nothing was pushed. Commit fixes and run '$ME pr --ci'
+    say "Running mathlib's CI checks in a sandbox"
+    g/sandbox.sh g/ci.sh || die "some checks failed, so nothing was pushed. Commit fixes and run '$ME pr --ci'
 again, or open the PR anyway with '$ME pr'"
   fi
 
@@ -216,10 +223,10 @@ again, or open the PR anyway with '$ME pr'"
   cat <<EOF
 
 PR: $url
-Merge it with a merge commit (never squash or rebase), then update $MAIN:
+Merge it with a merge commit (never squash or rebase):
   gh pr merge $url --merge
-  git switch $MAIN && git pull
-  git branch -d $branch && git push origin --delete $branch
+Then update $MAIN and the release notes:
+  g/release.py finish
 EOF
 }
 

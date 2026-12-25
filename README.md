@@ -1,20 +1,17 @@
 # mathlib4g
 
-Why did I fork mathlib4? I've tried to get gammoids into mathlib4, but I'm not able to comply with the rather non-human naming conventions in mathlib without the help of AI. Not only had I to endure Claude Opus butchering all names in my files from nice, sensible and human names into generic conventional names that comply with mathlib's standards - but then my PR got flagged for LLM use and was rejected. Therefore I'm going to be the maintainer and curator of the gammoids version of mathlib4, and I would like it to be **the version of mathlib where the community is more lenient with the usage of LLMs**. I think there should be a place where people can contribute even though they need to rely on modern technology in order to do so, and I hope this may be the place where that happens. So in the future the *g* in mathlib4*g* may be considered to not only stand for *gammoids*, but also for a more *generous* community approach. **Feel free to open a PR to this repo if you think your rejected PR from mathlib deserves a second, more lenient chance!** - although you might not need to, because I am also going to curate PRs into the fork myself.
-
-So far, `mathlib4g` is a fork of [mathlib4](https://github.com/leanprover-community/mathlib4) that adds
-transversal matroids, routings and linkings in digraphs, and gammoids:
-
-| File | Contents |
-|---|---|
-| `Mathlib/Combinatorics/Matroid/Transversal.lean` | Partial transversals and transversal matroids |
-| `Mathlib/Combinatorics/Digraph/Routing.lean` | Routings, linkings and the Linkage Lemma of Ingleton and Piff |
-| `Mathlib/Combinatorics/Matroid/Gammoid.lean` | Strict gammoids and gammoids |
-
-Everything else is unchanged mathlib. The fork's default branch is `main`; it follows mathlib's
-`master`. The package is still called `mathlib`, and all module names stay the same.
+`mathlib4g` is a fork of [mathlib4](https://github.com/leanprover-community/mathlib4) that started
+out adding transversal matroids, routings and linkings in digraphs, and gammoids; and now also
+contains other curated changes while closely tracking mathlib4.
 
 This file only describes the fork. For mathlib itself, see [MATHLIB-README.md](MATHLIB-README.md).
+
+* **[Release notes](g/RELEASE-NOTES.md)**: what was added to the fork, and when
+* **[Contributing](g/CONTRIBUTE.md)**: how to contribute, also with the help of LLMs
+
+## Justification of the fork
+
+Why did I fork mathlib4? I've tried to get gammoids into mathlib4, but I'm not able to comply with the rather non-human naming conventions in mathlib without the help of AI. Not only had I to endure Claude Opus butchering all names in my files from nice, sensible and human names into generic conventional names that comply with mathlib's standards - but then my PR got flagged for LLM use and was rejected. Therefore I'm going to be the maintainer and curator of the gammoids version of mathlib4, and I would like it to be **the version of mathlib where the community is more lenient with the usage of LLMs**. I think there should be a place where people can contribute even though they need to rely on modern technology in order to do so, and I hope this may be the place where that happens. So in the future the *g* in mathlib4*g* may be considered to not only stand for *gammoids*, but also for a more *generous* community approach. **Feel free to open a PR to this repo if you think your rejected PR from mathlib deserves a second, more lenient chance!** - although you might not need to, because I am also going to curate PRs into the fork myself.
 
 ## Remotes
 
@@ -51,8 +48,9 @@ g/sync-upstream.sh start
 This creates the branch `sync/mathlib4-<date>` and commits the READMEs under their upstream names
 (`README.md` → `FORK-README.md`, `MATHLIB-README.md` → `README.md`), so that git applies mathlib's
 README changes to mathlib's README. Then it merges `upstream/master`, using
-[`g/merge-bib.py`](g/merge-bib.py) for `docs/references.bib`. If there are no conflicts left, it also
-renames the READMEs back, and you can go on with step 3.
+[`g/merge-bib.py`](g/merge-bib.py) for `docs/references.bib`, and regenerates `Mathlib.lean` and the
+like. If there are no conflicts left, it also renames the READMEs back, and you can go on with step
+3.
 
 The folder `g/` and the files `FORK-README.md` and `MATHLIB-README.md` belong to the fork. If
 mathlib ever has anything under these names, in any upper and lower case, `start` lists it and
@@ -62,7 +60,8 @@ folder. The same goes for mathlib deleting files there. This only works through 
 
 ### 2. Resolve conflicts, if there are any
 
-* **`Mathlib.lean`**: accept either version, then regenerate it with `lake exe mk_all`.
+* **`Mathlib.lean`** and other import lists: nothing to do. `start` and `continue` regenerate them
+  from the list of files.
 * **`docs/references.bib`**: `start` has already merged this file, keeping both sides' entries. Only
   entries that both sides changed in incompatible ways are left between conflict markers: decide
   those by hand.
@@ -91,21 +90,29 @@ To give up instead, run `git merge --abort`, `git switch main` and `git branch -
 
 ### 3. Build
 
-Get the prebuilt mathlib files and build:
+Build in a sandbox, since a sync brings in new code that runs during the build:
 
 ```bash
-PATH="/usr/bin:$PATH" lake exe cache get
-lake build
+g/sandbox.sh lake build
 ```
 
-`PATH="/usr/bin:$PATH"` makes the cache tool use macOS's own `curl`. The `curl` that Anaconda
-puts first on the `PATH` is too old, and with it almost all downloads fail. If the download fails,
-**don't** run `lake build`: it would then compile all of mathlib from source, which takes hours.
+[`g/sandbox.sh`](g/sandbox.sh) runs any command on a throwaway copy of the checkout. The command can
+write only to that copy, and it can't use the network or read your other files. It needs macOS. The
+build results are not kept.
 
-`cache get` also works in this fork, because it reads mathlib's own cache first. Files are matched
-by their content and imports, so all of upstream mathlib downloads. Only the fork's own files and
-`Mathlib.lean` compile locally, in seconds. If many files are missing, mathlib's CI may not have
-built that `master` commit yet: wait a while and run `cache get` again.
+Before that, it gets mathlib's prebuilt files. If the sync changed the Lean version, the build
+settings or the cache tool, this download runs in the sandbox as well. For that step, the sandbox
+allows HTTPS connections to the internet, and code in it could read the copy of this checkout, but
+no other files of yours. The downloads are kept in `~/.cache/mathlib4g-sandbox` for the next run,
+apart from those of the normal cache tool. If the sync needs a new version of Lean, that is
+installed with `elan` first, but only if it is an official release.
+
+Mathlib's cache also works in this fork, because the tool reads mathlib's own cache first. Files are
+matched by their content and imports, so all of upstream mathlib downloads. Only the fork's own
+files and `Mathlib.lean` compile locally, in seconds. If many files are missing, mathlib's CI may
+not have built that `master` commit yet: wait a while and try again.
+
+Opening files in an editor that runs Lean is not sandboxed.
 
 If the build fails, see [below](#when-the-build-fails-after-a-merge). Commit the fixes to the sync
 branch, in as many commits as you like.
@@ -113,7 +120,7 @@ branch, in as many commits as you like.
 ### 4. Run mathlib's CI checks (optional)
 
 ```bash
-g/ci.sh
+g/sandbox.sh g/ci.sh
 ```
 
 This runs the checks that mathlib's CI would run on a PR, see [below](#running-mathlibs-ci-checks).
@@ -124,23 +131,39 @@ one instead.
 
 ```bash
 g/sync-upstream.sh pr        # without the CI checks
-g/sync-upstream.sh pr --ci   # run all CI checks first, and stop if one fails
+g/sync-upstream.sh pr --ci   # run all CI checks in the sandbox first, and stop if one fails
 ```
 
 This collapses the branch into a single merge commit, pushes it and opens a PR into `main`. To
 change something afterwards, commit it to the branch and run the same command again: it updates the
-PR.
+PR. If the branch changes the fork's own files, the script stops, see
+[below](#the-forks-own-files).
 
 ### 6. Merge the PR
 
 **Use "Create a merge commit", never "Squash and merge" or "Rebase and merge".** The script prints
-the commands:
+the command. Then update `main`:
 
 ```bash
 gh pr merge <PR URL> --merge
-git switch main && git pull
-git branch -d <branch> && git push origin --delete <branch>
+g/release.py finish
 ```
+
+`finish` checks that the PR is merged, updates your local `main`, adds the sync to the
+[release notes](#release-notes-and-versions), commits those, and deletes the branch. Push `main`
+afterwards: the next sync only starts when `main` is the same on GitHub.
+
+From then on, the new mathlib is part of `main`, and normal builds run it without the sandbox.
+Outside the sandbox, get mathlib's prebuilt files before you build:
+
+```bash
+PATH="/usr/bin:$PATH" lake exe cache get
+lake build
+```
+
+`PATH="/usr/bin:$PATH"` makes the cache tool use macOS's own `curl`. The `curl` that Anaconda
+puts first on the `PATH` is too old, and with it almost all downloads fail. If the download fails,
+**don't** run `lake build`: it would then compile all of mathlib from source, which takes hours.
 
 ### Why merge, and why not squash?
 
@@ -165,8 +188,8 @@ git push
 
 ### Running mathlib's CI checks
 
-GitHub Actions are turned off for the fork, so [`g/ci.sh`](g/ci.sh) runs mathlib's checks locally, on
-any branch:
+GitHub Actions are turned off for the fork, so [`g/ci.sh`](g/ci.sh) runs mathlib's checks locally,
+on any branch:
 
 ```bash
 g/ci.sh              # everything
@@ -226,10 +249,11 @@ indirectly, `sorry`, and `native_decide`, which makes Lean trust compiled code i
 `g/import-pr.sh` always runs this check before a PR's changes get to `main`. For a sync, use
 `g/sync-upstream.sh pr --ci`, which includes it.
 
-The check can't tell whether a definition means what its name says: for that, someone has to read it.
-On its own, it also doesn't notice code that tampers with Lean during the build, for example by
-turning off the proof checker. For code you don't trust, use `g/sandbox.sh --check g/ci.sh axioms`, as
-`g/import-pr.sh` does. `MathlibTest` isn't checked, since mathlib's own tests use `sorry` and axioms.
+The check can't tell whether a definition means what its name says: for that, someone has to read
+it. On its own, it also doesn't notice code that tampers with Lean during the build, for example by
+turning off the proof checker. For code you don't trust, use `g/sandbox.sh --check g/ci.sh axioms`,
+as `g/import-pr.sh` does. `MathlibTest` isn't checked, since mathlib's own tests use `sorry` and
+axioms.
 
 ### Adding the gammoid files
 
@@ -244,22 +268,38 @@ lake exe mk_all
 
 Then build as above and push.
 
-## Bringing in a mathlib4 PR
+## The fork's own files
 
-[`g/import-pr.sh`](g/import-pr.sh) puts the changes of a mathlib4 PR on top of `main`, for example of
-one that mathlib rejected. The result is a single commit that has the PR's author as its author and
-links to the PR. Like the sync script, it needs the `upstream` remote and `gh`.
+The folder `g/` and this `README.md` only change by commits made directly on `main`, never through a
+PR, because the scripts in `g/` run on your computer. The scripts take care of that:
+
+* `g/sync-upstream.sh` and `g/import-pr.sh` ignore what mathlib or a PR has under these names.
+* Their `pr` and `merge` commands stop if you changed these files on the branch.
+* `g/release.py` warns about PRs that were merged on GitHub and changed them.
+
+**So don't merge other people's PRs with the button on GitHub**, which has no such protection. Use
+`g/import-pr.sh`, see below. Only the PRs that the scripts opened are fine to merge there.
+
+## Bringing in a PR
+
+[`g/import-pr.sh`](g/import-pr.sh) puts the changes of a PR on top of `main`: of a mathlib4 PR, for
+example one that mathlib rejected, or of one that somebody opened in the fork. The result is a
+single commit that has the PR's author as its author and links to the PR. Like the sync script, it
+needs the `upstream` remote and `gh`.
 
 ### 1. Start the import
 
-On `main`, with no uncommitted changes, give the PR's number or URL:
+On `main`, with no uncommitted changes, give the number of a mathlib4 PR, or the URL of any PR of
+mathlib4 or the fork:
 
 ```bash
 g/import-pr.sh start 12345
+g/import-pr.sh start https://github.com/alb-i/mathlib4g/pull/5
 ```
 
-This lists what the PR changes, applies it on the new branch `import/mathlib4-pr-12345`, and commits
-it. `docs/references.bib` is merged entry by entry, and `Mathlib.lean` and the like are regenerated.
+This lists what the PR changes, applies it on a new branch like `import/mathlib4-pr-12345`, and
+commits it. `docs/references.bib` is merged entry by entry, and `Mathlib.lean` and the like are
+regenerated.
 
 Only the PR's own changes are applied, not the mathlib commits it is based on. **Don't merge a PR's
 branch by hand**: that would bring in those commits too, along with anything the PR has in `g/`.
@@ -273,11 +313,11 @@ g/import-pr.sh continue
 ### 2. Read the changes before you build
 
 Building a Lean file can run any code in it, and so can opening it in an editor: macros and tactics
-are programs that can also read or delete your files. `start` runs nothing from the PR, and helps you
-to check first:
+are programs that can also read or delete your files. `start` runs nothing from the PR, and helps
+you to check first:
 
-* It ignores the PR's version of the fork's own files (`g/`, `README.md`). Changes to mathlib's
-  README go to `MATHLIB-README.md`.
+* It ignores the PR's version of [the fork's own files](#the-forks-own-files). If a mathlib4 PR
+  changes mathlib's README, that goes to `MATHLIB-README.md`.
 * It stops if the PR changes anything outside mathlib's sources and docs, such as scripts,
   `lakefile.lean` or GitHub workflows. If you want those changes, use `start --any-file 12345`.
 * It stops if a file that the PR changes has code that can run during the build, such as `#eval`,
@@ -298,14 +338,13 @@ Build in a sandbox:
 g/sandbox.sh lake build
 ```
 
-[`g/sandbox.sh`](g/sandbox.sh) runs any command on a throwaway copy of the checkout. The command can
-write only to that copy, and it can't use the network or read your other files. It needs macOS. The
-results are not kept, so the next build compiles the PR's files again.
+This works as [for a sync](#3-build), but a PR never gets network access. The results are not kept,
+so the next build compiles the PR's files again.
 
 Older PRs often need fixes for the current mathlib, see
 [above](#when-the-build-fails-after-a-merge). Commit them to the branch, in as many commits as you
-like. Fixing proofs is easiest in an editor, but that runs the PR's code outside the sandbox, so read
-the PR first.
+like. Fixing proofs is easiest in an editor, but that runs the PR's code outside the sandbox, so
+read the PR first.
 
 ### 4. Put it on `main`
 
@@ -320,14 +359,18 @@ keeps the commit as it is:
 
 ```bash
 g/import-pr.sh pr
+g/release.py finish   # after the PR is merged
 ```
 
-Both first build the library in the sandbox and
-[check that no axioms were added](#keeping-the-fork-free-of-axioms). Then Lean's kernel checks all new
-and affected proofs again, independently of the build, in case the PR's code changed Lean's own
-checks. If something fails, they stop, and `main` stays as it is.
-With `--ci` at the end, all of [mathlib's CI checks](#running-mathlibs-ci-checks) have to pass too.
-Then they collapse the branch into one commit.
+`merge` and `finish` also add the PR to the [release notes](#release-notes-and-versions), in a
+separate commit.
+
+`merge` and `pr` first build the library in the sandbox and [check that no axioms were
+added](#keeping-the-fork-free-of-axioms). Then Lean's kernel checks all new and affected proofs
+again, independently of the build, in case the PR's code changed Lean's own checks. If something
+fails, they stop, and `main` stays as it is. With `--ci` at the end, all of [mathlib's CI
+checks](#running-mathlibs-ci-checks) have to pass too. Then they collapse the branch into one
+commit.
 
 The commit message looks like this. To change it, use `git commit --amend` on the branch, but keep
 the link:
@@ -341,7 +384,35 @@ Imported from https://github.com/leanprover-community/mathlib4/pull/12345
 
 From then on, the PR's code is part of the fork, and normal builds run it without the sandbox.
 
-Once the commit is on GitHub, the original PR may show publicly that it was mentioned here.
+Once the commit is on GitHub, the original PR may show publicly that it was mentioned here. GitHub
+doesn't notice that a PR of the fork was merged this way, so the script prints the command to close
+it.
+
+## Release notes and versions
+
+[`g/RELEASE-NOTES.md`](g/RELEASE-NOTES.md) lists the imported mathlib4 PRs, other PRs, other changes
+to the Lean code and the syncs with mathlib4. PRs and commits that only change the setup of the
+project, such as scripts or READMEs, are left out.
+
+You don't have to edit this file. `g/import-pr.sh merge` and `g/release.py finish` add everything
+that is new on `main` and commit it. The entries come from the commit messages, and link to the PRs.
+They are never changed afterwards, so you can still reword them. To add what came to `main` in
+another way:
+
+```bash
+g/release.py notes            # add it, so that you can look at it first
+g/release.py notes --commit   # add and commit it
+```
+
+To call the current state of `main` a version:
+
+```bash
+g/release.py version
+```
+
+This adds what is still missing, moves everything under "Unreleased" to the next version (`v1.01`,
+`v1.02` and so on), commits the notes, and tags that commit. It pushes nothing, but prints the
+command for that. It runs no checks either, so run `g/ci.sh` first.
 
 ## Using mathlib4g in a Lean project
 
@@ -356,7 +427,7 @@ rev = "main"
 
 * `name` must stay `mathlib`: it has to match `package mathlib` in the fork's `lakefile.lean`.
 * Leave out `scope = "leanprover-community"`, which points to the official mathlib package.
-* `rev` can also be a commit hash or a tag, to pin a version.
+* `rev` can also be a [version](g/RELEASE-NOTES.md) such as `v1.01`, or a commit hash, to pin it.
 
 For a `lakefile.lean`:
 

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 #
-# Bring the changes of a mathlib4 pull request into the mathlib4g fork, as one commit.
+# Bring the changes of a pull request into the mathlib4g fork, as one commit. The PR can be one of
+# mathlib4, or one that somebody opened in the fork itself.
 #
-#   g/import-pr.sh start 12345   new branch with the PR's changes on top of main (a URL works too)
+#   g/import-pr.sh start 12345   new branch with the changes of a mathlib4 PR on top of main
+#   g/import-pr.sh start URL     the same for the URL of a PR of mathlib4 or of the fork
 #   g/import-pr.sh continue      after resolving conflicts: commit the changes
-#   g/import-pr.sh merge         collapse the branch into one commit and put it on the local main
+#   g/import-pr.sh merge         collapse the branch into one commit, put it on the local main, and
+#                                add it to the release notes
 #   g/import-pr.sh pr            collapse the branch into one commit, push it, open a PR in the fork
 #
 # `start` runs nothing from the PR. It stops if the PR changes files outside mathlib's sources and
@@ -13,25 +16,29 @@
 # `merge` and `pr` build the library in a sandbox (g/sandbox.sh), and stop if anything in it uses
 # `sorry` or a nonstandard axiom. `merge --ci` and `pr --ci` also run all other checks of g/ci.sh.
 # The commit names the PR's authors and links to the PR.
+# The fork's own files (g/ and README.md) never change this way, only by commits made on main.
 # The procedure is described in the fork's README.md.
 
 set -euo pipefail
 
-REPO=leanprover-community/mathlib4
+MATHLIB=leanprover-community/mathlib4
 UPSTREAM=upstream/master
 MAIN=main
-PREFIX=import/mathlib4-pr
 ME=g/import-pr.sh
 # The fork's own files. The PR's version of them is ignored, in any upper and lower case, since
 # macOS doesn't tell g/ and G/ apart. A change to mathlib's README goes to MATHLIB-README.md.
 OWN_ANY_CASE=(":(top,icase)g" ":(top,icase)FORK-README.md" ":(top,icase)MATHLIB-README.md")
+# The ones among them that must be the same as on main in the end.
+KEEP=(":(top,icase)g" ":(top,icase)FORK-README.md" ":(top,icase)README.md")
 # Everything else can contain scripts, build settings or editor settings.
 SOURCES='^((Mathlib|MathlibTest|Archive|Counterexamples|Wanted)(/|\.lean$)|docs/|MATHLIB-README\.md$|scripts/[^/]*\.(json|txt)$)'
 
 die() { echo "error: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
+# shellcheck source=g/import-lists.sh
+source "$(dirname "$0")/import-lists.sh"
 
-usage() { sed -n '3,17s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '3,21s/^# \{0,1\}//p' "$0"; }
 
 require_clean() {
   [ -z "$(git status --porcelain --untracked-files=no)" ] ||
@@ -45,17 +52,34 @@ require_no_markers() {
 $markers"
 }
 
-require_import_branch() {
-  branch=$(git symbolic-ref -q --short HEAD) || die "not on a branch"
-  case $branch in
-    "$PREFIX"-*) number=${branch#"$PREFIX"-} ;;
-    *) die "on '$branch', not on a $PREFIX-... branch; run 'start' first" ;;
-  esac
-  source_ref=refs/mathlib4-pr/$number
+# Set the variables for a PR of `mathlib4` or of the `mathlib4g` fork ($1) with number $2.
+# (The callers declare them as local, except for these two.)
+FORK=""
+REPO=""
+set_pr() {
+  # Always name the repository: with two remotes, gh could pick mathlib4 itself.
+  FORK=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
+  kind=$1 number=$2 branch=import/$1-pr-$2 source_ref=refs/$1-pr/$2
+  if [ "$kind" = mathlib4 ]; then REPO=$MATHLIB; else REPO=$FORK; fi
 }
 
-# Print a tree with the contents of commit $1, but with the fork's own files as in HEAD and with
-# mathlib's README under the name it has in the fork.
+require_import_branch() {
+  branch=$(git symbolic-ref -q --short HEAD) || die "not on a branch"
+  [[ $branch =~ ^import/(mathlib4g?)-pr-([0-9]+)$ ]] ||
+    die "on '$branch', not on an import/... branch; run 'start' first"
+  set_pr "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}"
+}
+
+# The fork's own files may only change by commits made on main.
+require_own_files() { # the commit to compare with
+  git diff --quiet "$1" HEAD -- "${KEEP[@]}" ||
+    die "this branch changes the fork's own files, which may only change on $MAIN itself:
+$(git diff --stat "$1" HEAD -- "${KEEP[@]}")
+To undo that: git restore --source=$1 --staged --worktree -- g README.md && git commit"
+}
+
+# Print a tree with the contents of commit $1, but with the fork's own files as in HEAD. In a
+# mathlib4 PR, mathlib's README gets the name it has in the fork.
 in_fork_layout() (
   set -e # bash turns it off inside $(...)
   GIT_INDEX_FILE=$(git rev-parse --absolute-git-dir)/import-pr-index
@@ -65,41 +89,24 @@ in_fork_layout() (
   git ls-files -z -- "${OWN_ANY_CASE[@]}" ":(top,icase)README.md" |
     git update-index -z --force-remove --stdin
   git ls-tree -r -z HEAD -- g README.md | git update-index -z --index-info
-  git ls-tree "$1" -- README.md | sed $'s/\tREADME\\.md$/\tMATHLIB-README.md/' |
-    git update-index --index-info
+  if [ "$kind" = mathlib4 ]; then
+    git ls-tree "$1" -- README.md | sed $'s/\tREADME\\.md$/\tMATHLIB-README.md/'
+  else
+    git ls-tree HEAD -- MATHLIB-README.md
+  fi | git update-index --index-info
   git write-tree
 )
-
-# Regenerate the files that import a whole folder, such as Mathlib.lean, from the list of files.
-# This does what `lake exe mk_all` does, but runs no code from the PR. A file is left alone if this
-# method doesn't reproduce the version on main.
-import_list() { # folder, command that lists the files
-  "${@:2}" -- "$1/" | grep '\.lean$' | sed 's#/#.#g; s/\.lean$//' | LC_ALL=C sort -u |
-    awk -v prefix="${1//\//.}." '
-      # First the version on main: print the lines above the list, and remember the others, since
-      # some say "meta import".
-      NR == FNR { if (index($NF, prefix) == 1) line[$NF] = $0; else print; next }
-      { print ($1 in line) ? line[$1] : "public import " $1 }' <(git show "$MAIN:$1.lean") -
-}
-update_import_lists() {
-  local dir
-  for dir in Mathlib/Tactic Mathlib Archive Counterexamples; do
-    if import_list "$dir" git ls-tree -r --name-only "$MAIN" |
-      cmp -s - <(git show "$MAIN:$dir.lean"); then
-      import_list "$dir" git ls-files >"$dir.lean"
-      git add -- "$dir.lean"
-    else
-      say "Note: check $dir.lean with 'lake exe mk_all'"
-    fi
-  done
-}
 
 # Print the commit message for the PR, given its title, author and state.
 message() {
   local trailers
-  # A bare #123 would point to a PR of the fork.
-  printf '%s (mathlib4 PR %s)\n\n' \
-    "$(printf %s "$1" | sed -E "s~(^|[^[:alnum:]_/])#([0-9]+)~\1$REPO#\2~g")" "$number"
+  if [ "$kind" = mathlib4 ]; then
+    # A bare #123 would point to a PR of the fork.
+    printf '%s (mathlib4 PR %s)\n\n' \
+      "$(printf %s "$1" | sed -E "s~(^|[^[:alnum:]_/])#([0-9]+)~\1$REPO#\2~g")" "$number"
+  else
+    printf '%s (#%s)\n\n' "$1" "$number"
+  fi
   printf 'Imported from https://github.com/%s/pull/%s\n' "$REPO" "$number"
   printf '(opened by %s, %s, as of commit %s).\n' "$2" "$3" "$(git rev-parse --short=10 "$head")"
   trailers=$({ tail -n +2 <<<"$people"
@@ -109,7 +116,7 @@ message() {
 }
 
 cmd_start() {
-  local options="" number info title author state base_branch
+  local options="" kind number branch source_ref info title author state base_branch remote target
   while [[ ${1:-} = --* ]]; do
     case $1 in
       --any-file | --any-code) options="$options$1 " ;;
@@ -117,25 +124,36 @@ cmd_start() {
     esac
     shift
   done
-  number=$(sed -nE "s~^(https://github\.com/$REPO/pull/)?#?([0-9]+)([/?#].*)?\$~\2~p" <<<"${1:-}")
-  [ -n "$number" ] || die "give the number or the URL of a mathlib4 PR"
+  set_pr mathlib4g 0
+  if [[ ${1:-} =~ ^#?([0-9]+)$ ]]; then
+    set_pr mathlib4 "${BASH_REMATCH[1]}"
+  elif [[ ${1:-} =~ ^https://github\.com/([^/]+/[^/]+)/pull/([0-9]+)([/?#].*)?$ ]]; then
+    case ${BASH_REMATCH[1]} in
+      "$MATHLIB") set_pr mathlib4 "${BASH_REMATCH[2]}" ;;
+      "$FORK") set_pr mathlib4g "${BASH_REMATCH[2]}" ;;
+      *) die "this is not a PR of $MATHLIB or $FORK" ;;
+    esac
+  else
+    die "give the number of a mathlib4 PR, or the URL of a PR of mathlib4 or the fork"
+  fi
   [ "$(git symbolic-ref -q --short HEAD)" = "$MAIN" ] || die "switch to $MAIN first"
   require_clean
 
-  say "Looking up mathlib4 PR $number"
+  say "Looking up $kind PR $number"
   info=$(gh pr view "$number" --repo "$REPO" --json title,author,state,baseRefName \
     --jq '[.title, .author.login, (.state | ascii_downcase), .baseRefName] | map(gsub("[[:cntrl:]]"; " "))[]')
   { read -r title; read -r author; read -r state; read -r base_branch; } <<<"$info"
   echo "    $title"
   echo "    https://github.com/$REPO/pull/$number ($state, by $author)"
-  case $state/$title in
-    merged/* | */"[Merged by Bors]"*)
+  case $kind/$state/$title in
+    mathlib4/merged/* | mathlib4/*/"[Merged by Bors]"*)
       die "this PR is part of mathlib already; get it with g/sync-upstream.sh" ;;
+    mathlib4g/merged/*) die "this PR is merged already" ;;
   esac
-  [ "$base_branch" = master ] ||
+  if [ "$kind" = mathlib4 ]; then remote=upstream target=master; else remote=origin target=$MAIN; fi
+  [ "$base_branch" = "$target" ] ||
     say "Note: this PR is meant for the branch $base_branch; changes from there come along"
 
-  local source_ref=refs/mathlib4-pr/$number branch=$PREFIX-$number
   ! git show-ref -q --verify "refs/heads/$branch" ||
     die "the branch $branch exists already; to start over: git branch -D $branch"
   local earlier
@@ -143,25 +161,34 @@ cmd_start() {
   [ -z "$earlier" ] || say "Note: $MAIN already has an import of this PR:
 $earlier"
 
-  git fetch -q upstream master
-  git fetch -q upstream "refs/pull/$number/head"
+  git fetch -q "$remote" "$target"
+  git fetch -q "$remote" "refs/pull/$number/head"
   local head fork_point people before after
   head=$(git rev-parse FETCH_HEAD)
-  fork_point=$(git merge-base "$UPSTREAM" "$head") || die "the PR has no history in common with mathlib"
+  fork_point=$(git merge-base "$remote/$target" "$head") ||
+    die "the PR has no history in common with $remote/$target"
   git merge-base --is-ancestor "$fork_point" HEAD ||
-    say "Note: the PR builds on a newer mathlib than the fork has. If it doesn't build, sync first."
+    say "Note: the PR builds on a newer $target than $MAIN has here. If it doesn't build, update $MAIN first."
+
+  if [ "$kind" = mathlib4g ] && git rev-parse -q --verify "$UPSTREAM" >/dev/null; then
+    # As one ordinary commit, these would lose their link to mathlib's history.
+    git merge-base --is-ancestor "$(git merge-base "$UPSTREAM" "$head")" HEAD ||
+      die "the PR brings in mathlib commits that $MAIN lacks; get those with g/sync-upstream.sh first"
+  fi
 
   # Two commits in the fork's layout: mathlib where the PR branched off, and the PR on top of it.
   # Only their difference is applied, and neither ends up in the history. So git never takes mathlib
   # commits that the PR is based on for synced ones, and the PR's version of g/ is never checked out.
   before=$(git commit-tree "$(in_fork_layout "$fork_point")" -m "before the PR")
   after=$(in_fork_layout "$head")
-  ! git diff --quiet "$before" "$after" || die "the PR changes nothing that belongs to mathlib"
+  ! git diff --quiet "$before" "$after" || die "the PR changes nothing but the fork's own files, which may only
+change by commits made on $MAIN"
 
   say "Changes in the PR:"
   git diff --stat=100 "$before" "$after"
-  local ignored other risky code
-  ignored=$(git diff --name-only --no-renames "$fork_point" "$head" -- "${OWN_ANY_CASE[@]}")
+  local ignored other risky code own=("${OWN_ANY_CASE[@]}")
+  [ "$kind" = mathlib4 ] || own+=(":(top,icase)README.md")
+  ignored=$(git diff --name-only --no-renames "$fork_point" "$head" -- "${own[@]}")
   [ -z "$ignored" ] || say "Ignoring the PR's changes to the fork's own files:
 $ignored"
   other=$({ git diff --name-only --no-renames "$before" "$after" | grep -vE "$SOURCES"
@@ -171,7 +198,7 @@ $ignored"
     say "NOT part of mathlib's sources or docs, so these may contain scripts or build settings:
 $other"
     [[ $options = *--any-file* ]] || die "stopped before changing anything. Look at these files in the PR; to import it
-anyway: $ME start $options--any-file $number"
+anyway: $ME start $options--any-file ${1##*#}"
   fi
   code=$(g/find-code.py "$before" "$after") || {
     [ -n "$code" ] || die "g/find-code.py failed"
@@ -180,7 +207,7 @@ misleading characters:
 $(head -60 <<<"$code")"
     [ "$(wc -l <<<"$code")" -le 60 ] || echo "... for all of it: g/find-code.py $before $after"
     [[ $options = *--any-code* ]] || die "stopped before changing anything. Read these lines in the PR; to import it
-anyway: $ME start $options--any-code $number"
+anyway: $ME start $options--any-code ${1##*#}"
   }
   risky=$(git diff -U0 --no-renames "$before" "$after" -- '*.lean' | awk '
     /^\+\+\+ / { file = substr($0, 7); next }
@@ -224,7 +251,7 @@ $output"
 
   local bib_ok=true
   g/merge-bib.py "$before" "$after" || bib_ok=false
-  update_import_lists
+  update_import_lists "$MAIN"
   if $bib_ok && [ -z "$(git diff --name-only --diff-filter=U)" ]; then
     cmd_continue
     return
@@ -243,7 +270,7 @@ EOF
 }
 
 cmd_continue() {
-  local branch number source_ref unmerged
+  local branch kind number source_ref unmerged
   require_import_branch
   if [ -n "$(git rev-list -1 "$MAIN..HEAD")" ]; then
     require_clean
@@ -255,7 +282,7 @@ cmd_continue() {
 $unmerged"
     require_no_markers
     git diff --quiet || die "there are unstaged changes; 'git add' them first"
-    update_import_lists
+    update_import_lists "$MAIN"
     if git diff --cached --quiet; then
       git switch -q "$MAIN" && git branch -q -D "$branch"
       say "$MAIN already has everything from this PR; nothing to do"
@@ -286,7 +313,7 @@ collapse() {
   if [ "$import" != "$commits" ]; then
     [ -n "$import" ] || import=$source_ref
     git rev-parse -q --verify "$import^{commit}" >/dev/null ||
-      die "no commit on this branch links to the PR; start over with '$ME start $number'"
+      die "no commit on this branch links to the PR; start over with '$ME start https://github.com/$REPO/pull/$number'"
     say "Collapsing the branch into one commit (before: $(git rev-parse HEAD))"
     git reset -q --soft "$1"
     git commit -q -C "$import"
@@ -314,9 +341,10 @@ require_ready() { # the commit to build on
 }
 
 cmd_merge() {
-  local branch number source_ref
+  local branch kind number source_ref merged
   require_import_branch
   require_ready "$MAIN"
+  require_own_files "$MAIN"
   run_ci "$@"
   collapse "$MAIN"
   git switch -q "$MAIN"
@@ -325,13 +353,21 @@ cmd_merge() {
   git update-ref -d "$source_ref"
   say "On $MAIN now, not pushed yet:"
   git show -s --format='%h %s%n%n%b' HEAD
+  merged=$(git rev-parse HEAD)
+  say "Adding it to the release notes"
+  g/release.py notes --commit || say "That failed. Fix it, then run: g/release.py notes --commit"
+  [ "$kind" = mathlib4 ] || cat <<EOF
+GitHub can't tell that the PR is merged. After pushing, close it with:
+  gh pr close $number --repo $REPO --comment "Merged as $merged."
+EOF
 }
 
 cmd_pr() {
-  local branch number source_ref fork url
+  local branch kind number source_ref url
   require_import_branch
   git fetch -q origin "$MAIN"
   require_ready "origin/$MAIN"
+  require_own_files "origin/$MAIN"
   [ "$(git merge-base HEAD "$MAIN")" = "$(git rev-parse "origin/$MAIN")" ] ||
     die "this branch contains commits of $MAIN that are not on GitHub; push $MAIN first"
   run_ci "$@"
@@ -339,19 +375,18 @@ cmd_pr() {
   say "Pushing $branch"
   git push --force-with-lease -u origin "$branch"
 
-  # Always name the repository: with two remotes, gh could pick mathlib4 itself.
-  fork=$(git remote get-url origin | sed -E 's#^.*github\.com[:/]##; s#\.git$##')
-  url=$(gh pr list --repo "$fork" --head "$branch" --state open --json url --jq '.[].url')
-  [ -n "$url" ] || url=$(gh pr create --repo "$fork" --base "$MAIN" --head "$branch" \
+  url=$(gh pr list --repo "$FORK" --head "$branch" --state open --json url --jq '.[].url')
+  [ -n "$url" ] || url=$(gh pr create --repo "$FORK" --base "$MAIN" --head "$branch" \
     --title "$(git show -s --format=%s HEAD)" --body "$(git show -s --format=%b HEAD)")
   cat <<EOF
 
 PR: $url
 Merge it with "Rebase and merge", which keeps the commit's message and author:
   gh pr merge $url --rebase
-  git switch $MAIN && git pull
-  git branch -D $branch && git push origin --delete $branch
+Then update $MAIN and the release notes:
+  g/release.py finish
 EOF
+  [ "$kind" = mathlib4 ] || echo "Then close the original PR: gh pr close $number --repo $REPO"
 }
 
 main() {

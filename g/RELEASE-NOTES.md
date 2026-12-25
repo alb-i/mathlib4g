@@ -1,0 +1,17 @@
+# Release notes
+
+What was added to mathlib4g, and which state of mathlib4 it is based on. Versions are tags on `main`,
+named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](release.py), see the
+[README](../README.md#release-notes-and-versions).
+
+## Unreleased
+
+<!-- Complete up to commit dad7c1a6be. g/release.py adds what came after it. -->
+
+### PRs from mathlib4
+
+* feat(Combinatorics/Matroid): define gammoids, with transversal matroids and routings in digraphs ([mathlib4 PR 47604](https://github.com/leanprover-community/mathlib4/pull/47604), by Immanuel Albrecht)
+
+### Syncs with mathlib4
+
+* `master` as of 2026-12-23, `123bb3a093` ([61 commits](https://github.com/leanprover-community/mathlib4/compare/5159a472ee...123bb3a093))

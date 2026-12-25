@@ -37,7 +37,7 @@ usage() { sed -n '3,28s/^# \{0,1\}//p' "$0"; }
 
 # Get cached files. Fails if so many are missing that building would take very long.
 fetch() {
-  [ -z "${G_SANDBOX:-}" ] || return 0 # g/sandbox.sh did this already
+  [ "${G_SANDBOX:-}" != offline ] || return 0 # g/sandbox.sh did this already
   local out missing max=${CI_MAX_MISSING:-100}
   out=$(mktemp)
   # macOS's own curl: an older one earlier on the PATH makes most downloads fail.
