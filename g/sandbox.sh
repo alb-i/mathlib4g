@@ -50,6 +50,29 @@ sys.exit(libc.clonefile(sys.argv[1].encode(), sys.argv[2].encode(), 0) != 0)
 PY
 }
 
+# Delete the copy, also after Ctrl+C.
+cleanup() {
+  local i
+  trap '' INT TERM HUP # Pressing Ctrl+C again must not stop this halfway.
+  for ((i = 0; i < 10; i++)); do
+    # Programs that are still running could write new files while the old ones are deleted.
+    # This only stops programs that were started from here.
+    pkill -KILL -g 0 -f "$box/" || true
+    rm -rf "$box" 2>/dev/null && return
+    sleep 1
+  done
+  echo "warning: could not delete $box" >&2
+}
+
+# Delete the copies of earlier runs that had no chance to do it, for example after a crash.
+cleanup_old() {
+  local old pid
+  for old in "${TMPDIR:-/tmp}"/mathlib4g-sandbox.*; do
+    pid=$(cat "$old/pid" 2>/dev/null) || continue
+    [ -L "$old" ] || kill -0 "$pid" 2>/dev/null || rm -rf "$old" || true
+  done
+}
+
 main() {
   local check=false
   if [ "${1:-}" = --check ]; then check=true; shift; fi
@@ -57,7 +80,7 @@ main() {
     "" | -h | --help | help) sed -n '3,25s/^# \{0,1\}//p' "$0"; exit ;;
   esac
   [ -x /usr/bin/sandbox-exec ] || die "this needs macOS's sandbox-exec"
-  local root box elan rc=0 log online=false toolchain yaml from
+  local root elan rc=0 log online=false toolchain yaml from
   local kept=${XDG_CACHE_HOME:-$HOME/.cache}/mathlib4g-sandbox
   root=$(cd "$(dirname "$0")/.." && pwd -P)
   cd "$root"
@@ -84,10 +107,11 @@ main() {
     echo "Build settings differ from main, so mathlib's cache is not updated outside the sandbox."
   fi
 
+  cleanup_old
   box=$(cd "$(mktemp -d "${TMPDIR:-/tmp}/mathlib4g-sandbox.XXXXXX")" && pwd -P)
-  # shellcheck disable=SC2064
-  trap "rm -rf '$box'" EXIT
-  trap 'exit 130' INT TERM
+  trap cleanup EXIT
+  trap 'exit 130' INT TERM HUP
+  echo $$ >"$box/pid"
   mkdir -p "$box/work/home" "$box/work/tmp"
   clone "$root" "$box/work/repo"
 
