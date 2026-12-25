@@ -205,7 +205,7 @@ theorem Set.exists_insert_forall_ncard_le_of_submodular {f : Set α → ℕ} (hm
         rw [Finset.coe_insert]
         rcases hv with hv | hv
         · rcases hZy hv with rfl | hvX
-          · exact Or.inr (mem_insert _ _)
+          · exact Or.inr (mem_insert_self _ _)
           · exact Or.inl hvX
         · rcases hG hv with hvX | hvG
           · exact Or.inl hvX
