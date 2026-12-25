@@ -6,7 +6,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit dad7c1a6be. g/release.py adds what came after it. -->
+<!-- Complete up to commit 9ef3e385c5. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
@@ -15,3 +15,4 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 ### Syncs with mathlib4
 
 * `master` as of 2026-12-23, `123bb3a093` ([61 commits](https://github.com/leanprover-community/mathlib4/compare/5159a472ee...123bb3a093))
+* `master` as of 2026-12-25, `ecd4509d8d` ([42 commits](https://github.com/leanprover-community/mathlib4/compare/123bb3a093...ecd4509d8d))
