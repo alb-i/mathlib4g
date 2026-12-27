@@ -6,11 +6,12 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit 2f6b8838d1. g/release.py adds what came after it. -->
+<!-- Complete up to commit 270c06d729. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
 * feat(Combinatorics/Matroid): define gammoids, with transversal matroids and routings in digraphs ([mathlib4 PR 47604](https://github.com/leanprover-community/mathlib4/pull/47604), by Immanuel Albrecht)
+* feat(Combinatorics/SimpleGraph): add signed graph balance characterization ([mathlib4 PR 47583](https://github.com/leanprover-community/mathlib4/pull/47583), by Takuya Nemoto)
 
 ### Syncs with mathlib4
 
