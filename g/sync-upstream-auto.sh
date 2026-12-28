@@ -7,6 +7,7 @@
 #   3. gh pr merge <url> --merge      merge the PR with a merge commit (never squash or rebase)
 #   4. g/release.py finish            update main, update and commit release notes, delete branch
 #   5. git push origin main           publish main so the next sync can start
+#   6. g/build-main.sh                warm .lake/build on main for future g/sandbox.sh runs
 #
 # Steps 3 (g/sandbox.sh lake build) and 4 (g/sandbox.sh g/ci.sh) of README.md are covered by
 # `g/sync-upstream.sh pr --ci`, avoiding a redundant sandboxed build.
@@ -21,7 +22,7 @@ SYNC=g/sync-upstream.sh
 
 die() { echo "error: $*" >&2; exit 1; }
 say() { echo "==> $*"; }
-usage() { sed -n '3,15s/^# \{0,1\}//p' "$0"; }
+usage() { sed -n '3,16s/^# \{0,1\}//p' "$0"; }
 
 main() {
   case ${1:-} in
@@ -66,6 +67,9 @@ main() {
 
   say "Step 5: Pushing $MAIN"
   git push origin "$MAIN"
+
+  say "Step 6: Warming local .lake/build on $MAIN"
+  g/build-main.sh
 
   say "Upstream sync complete."
 }
