@@ -6,7 +6,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit 2ccb7b66db. g/release.py adds what came after it. -->
+<!-- Complete up to commit 4b04a0d073. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
@@ -14,6 +14,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 * feat(Combinatorics/SimpleGraph): add signed graph balance characterization ([mathlib4 PR 47583](https://github.com/leanprover-community/mathlib4/pull/47583), by Takuya Nemoto)
 * feat(Combinatorics/SimpleGraph/Metric): add Kőnig's lemma for graphs ([mathlib4 PR 47313](https://github.com/leanprover-community/mathlib4/pull/47313), by Digvijay Singh)
 * feat(Combinatorics/SetFamily): prove the de Bruijn–Erdős theorem for linear spaces ([mathlib4 PR 47299](https://github.com/leanprover-community/mathlib4/pull/47299), by HABAI)
+* feat(Order/Dilworth): prove Dilworth's theorem for finite partial orders ([mathlib4 PR 47298](https://github.com/leanprover-community/mathlib4/pull/47298), by HABAI)
 
 ### Syncs with mathlib4
 
