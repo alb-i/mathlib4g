@@ -6,7 +6,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit 134f666a9d. g/release.py adds what came after it. -->
+<!-- Complete up to commit 14c25e335b. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
@@ -16,6 +16,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 * feat(Combinatorics/SetFamily): prove the de Bruijn–Erdős theorem for linear spaces ([mathlib4 PR 47299](https://github.com/leanprover-community/mathlib4/pull/47299), by HABAI)
 * feat(Order/Dilworth): prove Dilworth's theorem for finite partial orders ([mathlib4 PR 47298](https://github.com/leanprover-community/mathlib4/pull/47298), by HABAI)
 * feat(Combinatorics/SetFamily): prove Bollobás's two families theorem ([mathlib4 PR 47294](https://github.com/leanprover-community/mathlib4/pull/47294), by HABAI)
+* feat(Combinatorics/SimpleGraph): transversals of subtrees ([mathlib4 PR 47275](https://github.com/leanprover-community/mathlib4/pull/47275), by Urs Müller)
 
 ### Syncs with mathlib4
 
