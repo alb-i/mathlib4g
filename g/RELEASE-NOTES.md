@@ -6,7 +6,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit febfbe26ca. g/release.py adds what came after it. -->
+<!-- Complete up to commit 6ec33ef564. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
@@ -18,6 +18,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 * feat(Combinatorics/SetFamily): prove Bollobás's two families theorem ([mathlib4 PR 47294](https://github.com/leanprover-community/mathlib4/pull/47294), by HABAI)
 * feat(Combinatorics/SimpleGraph): transversals of subtrees ([mathlib4 PR 47275](https://github.com/leanprover-community/mathlib4/pull/47275), by Urs Müller)
 * feat(Archive): generalize Erdős–Szekeres to repeated values ([mathlib4 PR 46782](https://github.com/leanprover-community/mathlib4/pull/46782), by DanielSiwecki)
+* feat(Combinatorics): bipartite trees with prescribed matching sizes ([mathlib4 PR 46755](https://github.com/leanprover-community/mathlib4/pull/46755), by Yenalda)
 
 ### Syncs with mathlib4
 
