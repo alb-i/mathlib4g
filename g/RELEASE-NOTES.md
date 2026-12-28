@@ -6,13 +6,14 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit dfba001c68. g/release.py adds what came after it. -->
+<!-- Complete up to commit 2ccb7b66db. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
 * feat(Combinatorics/Matroid): define gammoids, with transversal matroids and routings in digraphs ([mathlib4 PR 47604](https://github.com/leanprover-community/mathlib4/pull/47604), by Immanuel Albrecht)
 * feat(Combinatorics/SimpleGraph): add signed graph balance characterization ([mathlib4 PR 47583](https://github.com/leanprover-community/mathlib4/pull/47583), by Takuya Nemoto)
 * feat(Combinatorics/SimpleGraph/Metric): add Kőnig's lemma for graphs ([mathlib4 PR 47313](https://github.com/leanprover-community/mathlib4/pull/47313), by Digvijay Singh)
+* feat(Combinatorics/SetFamily): prove the de Bruijn–Erdős theorem for linear spaces ([mathlib4 PR 47299](https://github.com/leanprover-community/mathlib4/pull/47299), by HABAI)
 
 ### Syncs with mathlib4
 
