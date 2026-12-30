@@ -6,7 +6,7 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 
 ## Unreleased
 
-<!-- Complete up to commit 6464cce4a2. g/release.py adds what came after it. -->
+<!-- Complete up to commit 7dc67d1ab4. g/release.py adds what came after it. -->
 
 ### PRs from mathlib4
 
@@ -21,6 +21,10 @@ named `v1.01`, `v1.02` and so on. New entries are added by [`g/release.py`](rele
 * feat(Combinatorics): bipartite trees with prescribed matching sizes ([mathlib4 PR 46755](https://github.com/leanprover-community/mathlib4/pull/46755), by Yenalda)
 * feat(Combinatorics/SimpleGraph): the Sauer–Spencer packing theorem ([mathlib4 PR 46604](https://github.com/leanprover-community/mathlib4/pull/46604), by Thiago Campos)
 * feat(Combinatorics/SetFamily): erdős–rado sunflower lemma ([mathlib4 PR 44221](https://github.com/leanprover-community/mathlib4/pull/44221), by Samuel Schlesinger)
+
+### Other PRs
+
+* Formalize representative sets lemma ([PR #20](https://github.com/alb-i/mathlib4g/pull/20), by OpenCode)
 
 ### Syncs with mathlib4
 
