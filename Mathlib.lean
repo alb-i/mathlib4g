@@ -3850,6 +3850,7 @@ public import Mathlib.Combinatorics.Matroid.Minor.Restrict
 public import Mathlib.Combinatorics.Matroid.Rank.Cardinal
 public import Mathlib.Combinatorics.Matroid.Rank.ENat
 public import Mathlib.Combinatorics.Matroid.Rank.Finite
+public import Mathlib.Combinatorics.Matroid.RepresentativeSets
 public import Mathlib.Combinatorics.Matroid.Sum
 public import Mathlib.Combinatorics.Matroid.Transversal
 public import Mathlib.Combinatorics.Nullstellensatz
