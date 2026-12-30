@@ -13,19 +13,28 @@
 # changed since main. This also notices if code in the build switched off or changed Lean's checks.
 #
 # The command, and all programs it starts, can write only to the copy, which is deleted afterwards.
-# They can't use the network, read other files in /Users or /Volumes, see your environment
-# variables, or control other programs. Results are shown, but not kept: only the logs of g/ci.sh
-# are copied back to .lake/g-ci.
+# They can't use the network, read other files in /Users or /Volumes (macOS) or /home (Linux), see
+# your environment variables, or control other programs. Results are shown, but not kept: only the
+# logs of g/ci.sh are copied back to .lake/g-ci.
 #
 # On a branch of g/sync-upstream.sh, the build settings and the tool that downloads mathlib's cache
 # may be new. So the download runs in the sandbox too, before the command: with HTTPS access to the
 # internet, but with the same limits otherwise. Downloads are kept in ~/.cache/mathlib4g-sandbox.
 #
-# This needs macOS. The copy takes no extra disk space, since APFS shares the unchanged files.
+# Supports macOS (sandbox-exec + APFS clonefile) and Linux (bubblewrap + pasta + btrfs reflinks).
 
 set -euo pipefail
 
 die() { echo "error: $*" >&2; exit 1; }
+
+# On Linux, delegate to the separately owned bubblewrap/pasta wrapper if present.
+if [ "$(uname -s)" = Linux ]; then
+  sandbox_bin="${MATHLIB4G_SANDBOX_BIN:-/opt/mathlib4g/bin/mathlib4g-sandbox}"
+  if [ -x "$sandbox_bin" ]; then
+    exec "$sandbox_bin" "$@"
+  fi
+  die "Linux sandbox helper not found at $sandbox_bin (run mathlib4g-sandbox-linux/setup.sh)"
+fi
 
 # Run a command in the sandbox, `offline` or `online` ($1). It can write only to $2, and read only
 # $box and $3.
@@ -79,7 +88,7 @@ main() {
   case ${1:-} in
     "" | -h | --help | help) sed -n '3,25s/^# \{0,1\}//p' "$0"; exit ;;
   esac
-  [ -x /usr/bin/sandbox-exec ] || die "this needs macOS's sandbox-exec"
+  [ -x /usr/bin/sandbox-exec ] || die "this needs macOS's sandbox-exec (or Linux mathlib4g-sandbox)"
   local root elan rc=0 log online=false toolchain yaml from
   local kept=${XDG_CACHE_HOME:-$HOME/.cache}/mathlib4g-sandbox
   root=$(cd "$(dirname "$0")/.." && pwd -P)
