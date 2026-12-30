@@ -30,6 +30,11 @@ and the representative sets lemma of Lovász and Marx for linear matroids.
   member can be deleted while preserving `r`-representativeness.
 * `Matroid.exists_representative_subfamily_of_linear`: every such family contains an
   `r`-representative subfamily of size at most `Nat.choose (r + s) s`.
+
+## References
+
+* Stefan Kratsch and Magnus Wahlström, *Representative Sets and Irrelevant Vertices: New Tools
+  for Kernelization*, FOCS 2012, pp. 450–459. Also available as arXiv:1111.2195.
 -/
 
 @[expose] public section
@@ -43,7 +48,8 @@ section IsRepresentative
 variable {α : Type*} [DecidableEq α]
 
 /-- A subcollection `S'` of `S` is `r`-representative for `S` if every independent extension of
-a member of `S` by a set of at most `r` elements is also witnessed by a member of `S'`. -/
+a member of `S` by a set of at most `r` elements is also witnessed by a member of `S'`. This is
+Definition 1 of Kratsch and Wahlström, *Representative Sets and Irrelevant Vertices*. -/
 def IsRepresentative (M : Matroid α) (r : ℕ) (S S' : Finset (Finset α)) : Prop :=
   S' ⊆ S ∧
     ∀ Y : Finset α, Y.card ≤ r →
@@ -260,7 +266,8 @@ private lemma exists_nonzero_other_of_sum_eq_zero {ι : Type*} [Fintype ι]
   rw [hsingle] at hsum
   exact (smul_ne_zero_iff.mpr ⟨hg₀, hz₀⟩) hsum
 
-/-- **Representative sets lemma (deletion form), after Lovász and Marx.** If `S` is a family of
+/-- **Representative sets lemma (deletion form), after Lovász and Marx.** This is Lemma 1 of
+Kratsch and Wahlström, *Representative Sets and Irrelevant Vertices*. If `S` is a family of
 independent `s`-element sets in a linear matroid of rank at most `r + s` and `S` has more than
 `Nat.choose (r + s) s` members, then some member `X₀ ∈ S` can be deleted while keeping `S.erase X₀`
 `r`-representative for `S`. -/
